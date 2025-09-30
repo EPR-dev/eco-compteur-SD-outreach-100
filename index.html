@@ -1,0 +1,122 @@
+
+<!DOCTYPE html>
+<html>
+<head>
+  <title>San Diego Outreach Map – 100 Key Organizations</title>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <link rel="stylesheet" href="https://unpkg.com/leaflet/dist/leaflet.css" />
+  <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster/dist/MarkerCluster.css" />
+  <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster/dist/MarkerCluster.Default.css" />
+  <link rel="stylesheet" href="https://unpkg.com/leaflet-sidebar-v2/css/leaflet-sidebar.min.css" />
+  <style>
+    body, html { margin:0; padding:0; height:100%; }
+    #header {
+      background:#004466;
+      color:white;
+      padding:10px;
+      font-size:18px;
+      font-weight:bold;
+      text-align:center;
+      font-family: Arial, sans-serif;
+    }
+    #map { height: calc(100% - 50px); }
+    .legend { background: white; padding: 10px; line-height: 1.4em; font-family: Arial, sans-serif; }
+    .legend div { margin-bottom: 5px; }
+    .legend i { width: 12px; height: 12px; float: left; margin-right: 8px; opacity: 0.9; }
+    #sidebar { width: 300px; }
+  </style>
+</head>
+<body>
+<div id="header">San Diego Outreach Map – 100 Key Organizations</div>
+<div id="sidebar" class="leaflet-sidebar collapsed">
+  <div class="leaflet-sidebar-tabs">
+    <ul role="tablist">
+      <li><a href="#info" role="tab"><i class="fa fa-info"></i></a></li>
+    </ul>
+  </div>
+  <div class="leaflet-sidebar-content">
+    <div class="leaflet-sidebar-pane" id="info">
+      <h1 class="leaflet-sidebar-header">
+        Organization Info
+        <span class="leaflet-sidebar-close"><i class="fa fa-caret-left"></i></span>
+      </h1>
+      <div id="sidebar-content">Click a marker to see details.</div>
+    </div>
+  </div>
+</div>
+<div id="map"></div>
+
+<script src="https://unpkg.com/leaflet/dist/leaflet.js"></script>
+<script src="https://unpkg.com/leaflet.markercluster/dist/leaflet.markercluster.js"></script>
+<script src="https://unpkg.com/leaflet-sidebar-v2/js/leaflet-sidebar.min.js"></script>
+<script src="https://use.fontawesome.com/releases/v5.15.4/js/all.js"></script>
+
+<script>
+var map = L.map('map').setView([32.7157, -117.1611], 10);
+L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { attribution: '&copy; OpenStreetMap contributors'}).addTo(map);
+
+// Sidebar
+var sidebar = L.control.sidebar({ container: 'sidebar' }).addTo(map);
+
+// Color coding
+function getColor(cat) {
+  if(cat.includes("University")) return "green";
+  if(cat.includes("Business")) return "orange";
+  if(cat.includes("Chamber")) return "red";
+  if(cat.includes("NGO")) return "purple";
+  if(cat.includes("Cultural")) return "brown";
+  return "blue";
+}
+function getIcon(cat) {
+  var color = getColor(cat);
+  return new L.Icon({
+    iconUrl: "https://chart.googleapis.com/chart?chst=d_map_pin_letter&chld=%E2%80%A2|" + color,
+    iconSize: [21,34], iconAnchor:[10,34], popupAnchor:[1,-34]
+  });
+}
+
+var markers = L.markerClusterGroup();
+
+fetch('san_diego_outreach_100.csv')
+.then(r => r.text())
+.then(csv => {
+  var rows = csv.split("\n").slice(1);
+  rows.forEach(row => {
+    var cols = row.split(",");
+    if(cols.length < 4) return;
+    var name = cols[0], lat=parseFloat(cols[1]), lon=parseFloat(cols[2]), cat=cols[3];
+    if(!isNaN(lat) && !isNaN(lon)){
+      var m = L.marker([lat, lon], {icon:getIcon(cat)});
+      m.on('click', function(){
+        document.getElementById("sidebar-content").innerHTML = "<b>"+name+"</b><br/>Category: "+cat;
+        sidebar.open('info');
+      });
+      markers.addLayer(m);
+    }
+  });
+  map.addLayer(markers);
+});
+
+// Legend
+var legend = L.control({position: 'bottomright'});
+legend.onAdd = function (map) {
+  var div = L.DomUtil.create('div', 'legend');
+  div.innerHTML += "<h4>Categories</h4>";
+  var cats = {
+    "City/County/State Agencies": "blue",
+    "University / College": "green",
+    "Business District": "orange",
+    "Chamber of Commerce": "red",
+    "NGO / Advocacy": "purple",
+    "Cultural / Parks": "brown"
+  };
+  for (var key in cats) {
+    div.innerHTML += '<div><i style="background:' + cats[key] + '"></i>' + key + '</div>';
+  }
+  return div;
+};
+legend.addTo(map);
+</script>
+</body>
+</html>
